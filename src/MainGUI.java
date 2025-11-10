@@ -2,262 +2,224 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.event.*;
+import java.util.List;
 
+/**
+ * Ventana gráfica conectada al EstudianteDAO
+ * Reproduce el menú JDBC pero con Swing
+ */
 public class MainGUI extends JFrame {
 
-    // Modelo y componentes principales
-    private DefaultTableModel modeloTabla;
-    private JTable tablaAlumnos;
+    private final EstudianteDAO estudianteDAO = new EstudianteDAO();
+
+    private DefaultTableModel modelo;
+    private JTable tabla;
     private JTextField txtNombre, txtApellido, txtEdad, txtCarrera, txtBuscar;
-    private JButton btnAgregar, btnActualizar, btnEliminar, btnLimpiar, btnBuscar, btnMostrarTodos;
 
     public MainGUI() {
-        setTitle("Gestión de Alumnos - Swing");
-        setSize(800, 500);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setTitle("Sistema de Gestión de Estudiantes - Swing + JDBC");
+        setSize(900, 600);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
-        setLayout(new BorderLayout(10, 10));
+        setLayout(new BorderLayout(10,10));
 
-        // --- Paneles principales ---
-        add(crearPanelTitulo(), BorderLayout.NORTH);
-        add(crearPanelTabla(), BorderLayout.CENTER);
-        add(crearPanelFormulario(), BorderLayout.EAST);
-        add(crearPanelInferior(), BorderLayout.SOUTH);
+        add(crearEncabezado(), BorderLayout.NORTH);
+        add(crearTabla(), BorderLayout.CENTER);
+        add(crearFormulario(), BorderLayout.EAST);
+        add(crearPanelBusqueda(), BorderLayout.SOUTH);
 
-        // Cierre correcto
-        addWindowListener(new WindowAdapter() {
-            public void windowClosing(WindowEvent e) {
-                System.exit(0);
-            }
-        });
-
+        cargarTabla();
         setVisible(true);
     }
 
-    // --------------------- PANEL SUPERIOR ---------------------
-    private JPanel crearPanelTitulo() {
-        JPanel panel = new JPanel();
-        panel.setBackground(new Color(52, 73, 94));
-        JLabel lblTitulo = new JLabel("Sistema de Gestión de Alumnos");
-        lblTitulo.setForeground(Color.WHITE);
-        lblTitulo.setFont(new Font("Arial", Font.BOLD, 20));
-        panel.add(lblTitulo);
-        return panel;
+    // ---------- Panel superior ----------
+    private JPanel crearEncabezado() {
+        JPanel p = new JPanel();
+        p.setBackground(new Color(52, 73, 94));
+        JLabel lbl = new JLabel("Sistema de Gestión de Estudiantes");
+        lbl.setFont(new Font("Arial", Font.BOLD, 20));
+        lbl.setForeground(Color.WHITE);
+        p.add(lbl);
+        return p;
     }
 
-    // --------------------- PANEL CENTRAL (TABLA) ---------------------
-    private JPanel crearPanelTabla() {
-        JPanel panel = new JPanel(new BorderLayout());
-        String[] columnas = {"ID", "Nombre", "Apellido", "Edad", "Carrera"};
-        modeloTabla = new DefaultTableModel(columnas, 0);
+    // ---------- Tabla central ----------
+    private JScrollPane crearTabla() {
+        String[] columnas = {"ID","Nombre","Apellido","Edad","Carrera"};
+        modelo = new DefaultTableModel(columnas,0){
+            public boolean isCellEditable(int r,int c){return false;}
+        };
+        tabla = new JTable(modelo);
+        tabla.setRowHeight(25);
+        tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        // Datos de ejemplo
-        modeloTabla.addRow(new Object[]{1, "Juan", "Pérez", 21, "Informática"});
-        modeloTabla.addRow(new Object[]{2, "Ana", "López", 22, "Derecho"});
-
-        tablaAlumnos = new JTable(modeloTabla);
-        tablaAlumnos.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        tablaAlumnos.setRowHeight(25);
-
-        // Evento: clic sobre una fila
-        tablaAlumnos.addMouseListener(new MouseAdapter() {
-            public void mouseClicked(MouseEvent e) {
-                int fila = tablaAlumnos.getSelectedRow();
-                if (fila != -1) {
-                    txtNombre.setText(modeloTabla.getValueAt(fila, 1).toString());
-                    txtApellido.setText(modeloTabla.getValueAt(fila, 2).toString());
-                    txtEdad.setText(modeloTabla.getValueAt(fila, 3).toString());
-                    txtCarrera.setText(modeloTabla.getValueAt(fila, 4).toString());
+        tabla.addMouseListener(new MouseAdapter() {
+            public void mouseClicked(MouseEvent e){
+                int f = tabla.getSelectedRow();
+                if(f!=-1){
+                    txtNombre.setText(modelo.getValueAt(f,1).toString());
+                    txtApellido.setText(modelo.getValueAt(f,2).toString());
+                    txtEdad.setText(modelo.getValueAt(f,3).toString());
+                    txtCarrera.setText(modelo.getValueAt(f,4).toString());
                 }
             }
         });
-
-        JScrollPane scroll = new JScrollPane(tablaAlumnos);
-        panel.add(scroll, BorderLayout.CENTER);
-        panel.setBorder(BorderFactory.createTitledBorder("Listado de alumnos"));
-
-        return panel;
+        return new JScrollPane(tabla);
     }
 
-    // --------------------- PANEL DERECHO (FORMULARIO) ---------------------
-    private JPanel crearPanelFormulario() {
-        JPanel panel = new JPanel();
-        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        panel.setBorder(BorderFactory.createTitledBorder("Datos del Alumno"));
-        panel.setPreferredSize(new Dimension(250, 0));
+    // ---------- Formulario lateral ----------
+    private JPanel crearFormulario() {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p,BoxLayout.Y_AXIS));
+        p.setBorder(BorderFactory.createTitledBorder("Datos del Estudiante"));
+        p.setPreferredSize(new Dimension(260,0));
 
-        // Campos
-        panel.add(new JLabel("Nombre:"));
-        txtNombre = new JTextField(15);
-        panel.add(txtNombre);
+        txtNombre = crearCampo(p,"Nombre:");
+        txtApellido = crearCampo(p,"Apellido:");
+        txtEdad = crearCampo(p,"Edad:");
+        txtCarrera = crearCampo(p,"Carrera:");
 
-        panel.add(new JLabel("Apellido:"));
-        txtApellido = new JTextField(15);
-        panel.add(txtApellido);
+        JButton btnAgregar = new JButton("Agregar");
+        JButton btnActualizar = new JButton("Actualizar");
+        JButton btnEliminar = new JButton("Eliminar");
+        JButton btnLimpiar = new JButton("Limpiar");
 
-        panel.add(new JLabel("Edad:"));
-        txtEdad = new JTextField(15);
-        panel.add(txtEdad);
+        p.add(btnAgregar); p.add(btnActualizar); p.add(btnEliminar); p.add(btnLimpiar);
 
-        panel.add(new JLabel("Carrera:"));
-        txtCarrera = new JTextField(15);
-        panel.add(txtCarrera);
+        btnAgregar.addActionListener(e->agregar());
+        btnActualizar.addActionListener(e->actualizar());
+        btnEliminar.addActionListener(e->eliminar());
+        btnLimpiar.addActionListener(e->limpiar());
 
-        panel.add(Box.createRigidArea(new Dimension(0, 15)));
-
-        // Botones
-        btnAgregar = new JButton("Agregar");
-        btnActualizar = new JButton("Actualizar");
-        btnEliminar = new JButton("Eliminar");
-        btnLimpiar = new JButton("Limpiar");
-
-        panel.add(btnAgregar);
-        panel.add(btnActualizar);
-        panel.add(btnEliminar);
-        panel.add(btnLimpiar);
-
-        // Eventos de botones
-        registrarEventosFormulario();
-
-        return panel;
+        return p;
     }
 
-    // --------------------- PANEL INFERIOR (ACCIÓN GENERAL) ---------------------
-    private JPanel crearPanelInferior() {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
-
-        panel.add(new JLabel("Buscar por nombre:"));
-        txtBuscar = new JTextField(10);
-        panel.add(txtBuscar);
-
-        btnBuscar = new JButton("Buscar");
-        btnMostrarTodos = new JButton("Mostrar todos");
-
-        panel.add(btnBuscar);
-        panel.add(btnMostrarTodos);
-
-        // Eventos
-        btnBuscar.addActionListener(e -> buscar());
-        btnMostrarTodos.addActionListener(e -> mostrarTodos());
-
-        return panel;
+    private JTextField crearCampo(JPanel panel,String texto){
+        panel.add(new JLabel(texto));
+        JTextField t=new JTextField(); panel.add(t);
+        panel.add(Box.createRigidArea(new Dimension(0,8)));
+        return t;
     }
 
-    // --------------------- EVENTOS DEL FORMULARIO ---------------------
-    private void registrarEventosFormulario() {
+    // ---------- Panel inferior ----------
+    private JPanel crearPanelBusqueda(){
+        JPanel p=new JPanel(new FlowLayout(FlowLayout.CENTER,10,10));
+        p.add(new JLabel("Buscar ID:"));
+        txtBuscar=new JTextField(8);
+        JButton btnBuscar=new JButton("Buscar");
+        JButton btnMostrar=new JButton("Mostrar Todos");
+        JButton btnStats=new JButton("Estadísticas");
+        p.add(txtBuscar); p.add(btnBuscar); p.add(btnMostrar); p.add(btnStats);
 
-        // Botón Agregar
-        btnAgregar.addActionListener(e -> {
-            if (validarCampos()) {
-                int id = modeloTabla.getRowCount() + 1;
-                Object[] fila = {
-                        id,
-                        txtNombre.getText(),
-                        txtApellido.getText(),
-                        txtEdad.getText(),
-                        txtCarrera.getText()
-                };
-                modeloTabla.addRow(fila);
-                limpiarCampos();
-                JOptionPane.showMessageDialog(this, "Alumno agregado correctamente.");
-            }
-        });
+        btnBuscar.addActionListener(e->buscar());
+        btnMostrar.addActionListener(e->cargarTabla());
+        btnStats.addActionListener(e->estadisticas());
 
-        // Botón Actualizar
-        btnActualizar.addActionListener(e -> {
-            int fila = tablaAlumnos.getSelectedRow();
-            if (fila == -1) {
-                JOptionPane.showMessageDialog(this, "Seleccione un alumno para actualizar.");
-                return;
-            }
-            if (validarCampos()) {
-                modeloTabla.setValueAt(txtNombre.getText(), fila, 1);
-                modeloTabla.setValueAt(txtApellido.getText(), fila, 2);
-                modeloTabla.setValueAt(txtEdad.getText(), fila, 3);
-                modeloTabla.setValueAt(txtCarrera.getText(), fila, 4);
-                JOptionPane.showMessageDialog(this, "Alumno actualizado correctamente.");
-                limpiarCampos();
-            }
-        });
-
-        // Botón Eliminar
-        btnEliminar.addActionListener(e -> {
-            int fila = tablaAlumnos.getSelectedRow();
-            if (fila == -1) {
-                JOptionPane.showMessageDialog(this, "Seleccione un alumno para eliminar.");
-                return;
-            }
-            modeloTabla.removeRow(fila);
-            JOptionPane.showMessageDialog(this, "Alumno eliminado.");
-            limpiarCampos();
-        });
-
-        // Botón Limpiar
-        btnLimpiar.addActionListener(e -> limpiarCampos());
+        return p;
     }
 
-    // --------------------- FUNCIONES AUXILIARES ---------------------
-    private boolean validarCampos() {
-        if (txtNombre.getText().trim().isEmpty() ||
-                txtApellido.getText().trim().isEmpty() ||
-                txtEdad.getText().trim().isEmpty() ||
-                txtCarrera.getText().trim().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Complete todos los campos.", "Advertencia", JOptionPane.WARNING_MESSAGE);
+    // ---------- Operaciones ----------
+    private void cargarTabla(){
+        modelo.setRowCount(0);
+        List<Estudiante> lista=estudianteDAO.obtenerTodos();
+        for(Estudiante e:lista){
+            modelo.addRow(new Object[]{e.getId(),e.getNombre(),e.getApellido(),e.getEdad(),e.getCarrera()});
+        }
+    }
+
+    private void agregar(){
+        if(!validar()) return;
+        try{
+            Estudiante e=new Estudiante(
+                    txtNombre.getText().trim(),
+                    txtApellido.getText().trim(),
+                    Integer.parseInt(txtEdad.getText().trim()),
+                    txtCarrera.getText().trim());
+            estudianteDAO.crear(e);
+            cargarTabla(); limpiar();
+            JOptionPane.showMessageDialog(this,"Estudiante agregado.");
+        }catch(NumberFormatException ex){
+            JOptionPane.showMessageDialog(this,"Edad inválida");
+        }
+    }
+
+    private void actualizar(){
+        int fila=tabla.getSelectedRow();
+        if(fila==-1){JOptionPane.showMessageDialog(this,"Seleccione un estudiante.");return;}
+        if(!validar()) return;
+        try{
+            int id=(int)modelo.getValueAt(fila,0);
+            Estudiante e=new Estudiante(
+                    id,
+                    txtNombre.getText().trim(),
+                    txtApellido.getText().trim(),
+                    Integer.parseInt(txtEdad.getText().trim()),
+                    txtCarrera.getText().trim());
+            estudianteDAO.actualizar(e);
+            cargarTabla(); limpiar();
+            JOptionPane.showMessageDialog(this,"Estudiante actualizado.");
+        }catch(NumberFormatException ex){
+            JOptionPane.showMessageDialog(this,"Edad inválida");
+        }
+    }
+
+    private void eliminar(){
+        int fila=tabla.getSelectedRow();
+        if(fila==-1){JOptionPane.showMessageDialog(this,"Seleccione un estudiante.");return;}
+        int id=(int)modelo.getValueAt(fila,0);
+        int conf=JOptionPane.showConfirmDialog(this,"¿Eliminar al estudiante ID "+id+"?","Confirmar",
+                JOptionPane.YES_NO_OPTION);
+        if(conf==JOptionPane.YES_OPTION){
+            estudianteDAO.eliminar(id);
+            cargarTabla(); limpiar();
+        }
+    }
+
+    private void buscar(){
+        try{
+            int id=Integer.parseInt(txtBuscar.getText().trim());
+            Estudiante e=estudianteDAO.obtenerPorId(id);
+            modelo.setRowCount(0);
+            if(e!=null){
+                modelo.addRow(new Object[]{e.getId(),e.getNombre(),e.getApellido(),e.getEdad(),e.getCarrera()});
+                txtNombre.setText(e.getNombre());
+                txtApellido.setText(e.getApellido());
+                txtEdad.setText(String.valueOf(e.getEdad()));
+                txtCarrera.setText(e.getCarrera());
+            }else JOptionPane.showMessageDialog(this,"No se encontró ID "+id);
+        }catch(NumberFormatException ex){
+            JOptionPane.showMessageDialog(this,"ID inválido");
+        }
+    }
+
+    private void estadisticas(){
+        int total=estudianteDAO.contarEstudiantes();
+        JOptionPane.showMessageDialog(this,
+                "Total estudiantes registrados: "+total,
+                "Estadísticas",JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private boolean validar(){
+        if(txtNombre.getText().trim().isEmpty()||
+           txtApellido.getText().trim().isEmpty()||
+           txtEdad.getText().trim().isEmpty()||
+           txtCarrera.getText().trim().isEmpty()){
+            JOptionPane.showMessageDialog(this,"Complete todos los campos.");
             return false;
         }
-
-        try {
-            int edad = Integer.parseInt(txtEdad.getText().trim());
-            if (edad < 1 || edad > 120) {
-                JOptionPane.showMessageDialog(this, "La edad debe ser entre 1 y 120.", "Error", JOptionPane.ERROR_MESSAGE);
-                return false;
-            }
-        } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this, "Ingrese una edad válida.", "Error", JOptionPane.ERROR_MESSAGE);
-            return false;
-        }
-
         return true;
     }
 
-    private void limpiarCampos() {
+    private void limpiar(){
         txtNombre.setText("");
         txtApellido.setText("");
         txtEdad.setText("");
         txtCarrera.setText("");
-        tablaAlumnos.clearSelection();
+        tabla.clearSelection();
     }
 
-    private void buscar() {
-        String termino = txtBuscar.getText().trim().toLowerCase();
-        if (termino.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Ingrese un nombre para buscar.");
-            return;
-        }
-
-        boolean encontrado = false;
-        for (int i = 0; i < modeloTabla.getRowCount(); i++) {
-            String nombre = modeloTabla.getValueAt(i, 1).toString().toLowerCase();
-            if (nombre.contains(termino)) {
-                tablaAlumnos.setRowSelectionInterval(i, i);
-                tablaAlumnos.scrollRectToVisible(tablaAlumnos.getCellRect(i, 0, true));
-                encontrado = true;
-                break;
-            }
-        }
-
-        if (!encontrado) {
-            JOptionPane.showMessageDialog(this, "No se encontró ningún alumno con ese nombre.");
-        }
-    }
-
-    private void mostrarTodos() {
-        tablaAlumnos.clearSelection();
-        txtBuscar.setText("");
-    }
-
-    // --------------------- MÉTODO MAIN ---------------------
-    public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new MainGUI());
+    // ---------- Main ----------
+    public static void main(String[] args){
+        SwingUtilities.invokeLater(MainGUI::new);
     }
 }
